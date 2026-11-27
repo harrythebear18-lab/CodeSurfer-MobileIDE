@@ -1,0 +1,71 @@
+const { getDefaultConfig } = require('expo/metro-config');
+
+const config = getDefaultConfig(__dirname);
+
+// Comprehensive fix for Metro externals issues
+config.resolver.alias = {
+  'node:sea': 'node-libs-browser/mock/empty.js',
+  'node:sea/': 'node-libs-browser/mock/empty.js',
+  'node:sea/index': 'node-libs-browser/mock/empty.js',
+  'sea': 'node-libs-browser/mock/empty.js',
+};
+
+// Configure transformer for Monaco Editor and other complex packages
+config.transformer = {
+  ...config.transformer,
+  getTransformOptions: async () => ({
+    transform: {
+      experimentalImportSupport: false,
+      inlineRequires: true,
+    },
+  }),
+  minifierConfig: {
+    keep_fnames: true,
+    mangle: {
+      keep_fnames: true,
+    },
+  },
+};
+
+// Configure resolver for Monaco Editor fonts and assets
+config.resolver.assetExts = [
+  ...config.resolver.assetExts, 
+  'ttf', 
+  'woff', 
+  'woff2', 
+  'eot',
+  'svg',
+  'png',
+  'jpg',
+  'jpeg',
+  'gif',
+  'webp'
+];
+
+// Configure resolver for source files
+config.resolver.sourceExts = [
+  ...config.resolver.sourceExts,
+  'jsx',
+  'js',
+  'ts',
+  'tsx',
+  'json',
+];
+
+// Disable metro server externals to prevent node:sea issues
+config.server = {
+  ...config.server,
+  enhanceMiddleware: (middleware) => {
+    return (req, res, next) => {
+      // Skip problematic externals
+      if (req.url && req.url.includes('node:sea')) {
+        res.writeHead(404);
+        res.end();
+        return;
+      }
+      return middleware(req, res, next);
+    };
+  },
+};
+
+module.exports = config;

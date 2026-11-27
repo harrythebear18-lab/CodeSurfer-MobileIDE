@@ -123,3 +123,5 @@ gradle-*.zip
 llama.cpp/
 .expo/
 node_modules/
+
+qwen-coder-apk/
