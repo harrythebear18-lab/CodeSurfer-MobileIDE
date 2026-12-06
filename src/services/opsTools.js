@@ -234,22 +234,27 @@ export const OPS_TOOLS = [
   },
 ];
 
-const OPS_WORDS = /\b(ops|atlas|ledger|doctrine|findings?|queue|registry|sentinal|estate)\b/i;
+// Words that only mean Sentinal ops; "queue" counts only as "open/work/our queue".
+const OPS_WORDS = /\b(ops|atlas|ledger|doctrine|sentinal|estate)\b|\b(open|work|our) queue\b/i;
 const SUBJECT = /\bwhat(?:'|\u2019)?s?(?: is| are)?\s+(?:the\s+)?(?:next|next gate|status|state)\s+(?:for|of|on)\s+(.+?)\s*[?.!]*$/i;
 
 // Small on-device models often skip or misuse the ops tools, so clear ops questions are looked up
-// by the app first. Returns candidate calls to try in order (first that succeeds is used), or null.
-export function opsRoute(text) {
+// by the app first. Resolves to candidate calls to try in order (first that succeeds is used), or null.
+export async function opsRoute(text) {
   const t = String(text || '').trim();
   if (!t || /[\/\\]|\.(js|jsx|ts|tsx|json|py|md)\b/i.test(t)) return null;
   const subject = t.match(SUBJECT)?.[1];
   if (!subject && !OPS_WORDS.test(t)) return null;
+  if (/\b(ledger|decisions?)\b/i.test(t)) {
+    const entry = t.match(/\b\d{4}-\d{2}-\d{2}[a-z0-9-]*/i)?.[0];
+    return [{ name: 'ops_ledger', arguments: entry ? { name: entry } : {} }];
+  }
+  if (!knownEntities) await loadOps().catch(() => null);
   const nt = norm(t);
   const named = (knownEntities || [])
     .filter((e) => [e.id, e.name].some((v) => norm(v).length >= 6 && nt.includes(norm(v))))
     .sort((x, y) => norm(y.name).length - norm(x.name).length)[0];
   if (named) return [{ name: 'ops_entity', arguments: { id: named.id } }];
   if (subject) return [{ name: 'ops_entity', arguments: { id: subject } }, { name: 'ops_find', arguments: { query: subject } }];
-  if (/\b(ledger|decisions?)\b/i.test(t)) return [{ name: 'ops_ledger', arguments: {} }];
   return [{ name: 'ops_overview', arguments: {} }];
 }

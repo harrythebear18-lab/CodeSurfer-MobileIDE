@@ -287,7 +287,7 @@ export async function runAgent({ backend, history, userText, onEvent, requestApp
   let plan = null;
   let nudges = 0;
   const changed = new Set();
-  const route = opsRoute(userText) || [];
+  const route = (await opsRoute(userText)) || [];
   for (let i = 0; i < route.length && !isCancelled(); i++) {
     const call = route[i];
     const id = `${Date.now()}-ops${i}`;

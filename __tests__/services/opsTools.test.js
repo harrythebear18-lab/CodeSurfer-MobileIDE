@@ -109,18 +109,26 @@ describe('opsTools', () => {
   });
 
   it('routes clear ops questions to a tool and leaves code requests alone', async () => {
-    expect(opsRoute("What's next for Semi to Stage?")).toEqual([
-      { name: 'ops_entity', arguments: { id: 'Semi to Stage' } },
-      { name: 'ops_find', arguments: { query: 'Semi to Stage' } },
-    ]);
-    expect(opsRoute('Any ops findings?')).toEqual([{ name: 'ops_overview', arguments: {} }]);
-    expect(opsRoute('Show recent ledger decisions')).toEqual([{ name: 'ops_ledger', arguments: {} }]);
-    expect(opsRoute('Fix the bug in myproj/app.js')).toBeNull();
-    expect(opsRoute('What is 7 + 8?')).toBeNull();
-    expect(opsRoute('Add a queue to app.js')).toBeNull();
     mockFetch(liveRoutes);
-    await tool('ops_overview').run({});
-    expect(opsRoute('What does atlas say about sentinal copilot')).toEqual([{ name: 'ops_entity', arguments: { id: 'sentinal-copilot' } }]);
+    expect(await opsRoute("What's next for Semi to Stage?")).toEqual([{ name: 'ops_entity', arguments: { id: 'semi-to-stage' } }]);
+    expect(await opsRoute("What's next for orchestrator?")).toEqual([
+      { name: 'ops_entity', arguments: { id: 'orchestrator' } },
+      { name: 'ops_find', arguments: { query: 'orchestrator' } },
+    ]);
+    expect(await opsRoute('Any ops findings?')).toEqual([{ name: 'ops_overview', arguments: {} }]);
+    expect(await opsRoute("What's in the open queue?")).toEqual([{ name: 'ops_overview', arguments: {} }]);
+    expect(await opsRoute('Show recent ledger decisions')).toEqual([{ name: 'ops_ledger', arguments: {} }]);
+    expect(await opsRoute('Read ledger entry 2026-12-04-new')).toEqual([{ name: 'ops_ledger', arguments: { name: '2026-12-04-new' } }]);
+    const fetches = global.fetch.mock.calls.length;
+    for (const q of ['Fix the bug in myproj/app.js', 'What is 7 + 8?', 'How does a queue work?', 'Any findings in this function?']) {
+      expect(await opsRoute(q)).toBeNull();
+    }
+    expect(global.fetch.mock.calls.length).toBe(fetches);
+  });
+
+  it('finds a named project on a cold cache', async () => {
+    mockFetch(liveRoutes);
+    expect(await opsRoute('What does Atlas say about Sentinal Copilot?')).toEqual([{ name: 'ops_entity', arguments: { id: 'sentinal-copilot' } }]);
   });
 });
 
@@ -136,7 +144,7 @@ describe('runAgent ops routing', () => {
   it('looks the project up before the model answers', async () => {
     mockFetch(liveRoutes);
     const { seen, events } = await run("What's next for Semi to Stage?");
-    expect(events.filter((e) => e.type === 'tool_start').map((e) => e.label)).toEqual(['ops_entity Semi to Stage']);
+    expect(events.filter((e) => e.type === 'tool_start').map((e) => e.label)).toEqual(['ops_entity semi-to-stage']);
     const tool = seen[0].find((m) => m.role === 'tool');
     expect(tool.name).toBe('ops_entity');
     expect(tool.content).toContain('v0.3 iteration');
