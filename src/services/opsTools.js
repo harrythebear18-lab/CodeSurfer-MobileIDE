@@ -217,9 +217,17 @@ export const OPS_TOOLS = [
         return { text: cap(`Ledger (${entries.length} entries, newest first):\n${entries.slice(0, 20).join('\n')}`) };
       }
       const q = norm(String(name).replace(/\.md$/i, ''));
-      const file = entries.find((n) => norm(n.replace(/\.md$/i, '')) === q) || entries.filter((n) => norm(n).includes(q))[0];
-      if (!file) throw new Error(`No ledger entry matches "${name}". Call ops_ledger with no name to list them.`);
-      const body = await fetchText(`${OPS_RAW}/ledger/${encodeURIComponent(file)}`);
+      let file = entries.find((n) => norm(n.replace(/\.md$/i, '')) === q) || entries.filter((n) => norm(n).includes(q))[0];
+      let body;
+      if (file) {
+        body = await fetchText(`${OPS_RAW}/ledger/${encodeURIComponent(file)}`);
+      } else {
+        // The list may come from an older snapshot; try the exact file name too.
+        file = `${String(name).trim().replace(/\.md$/i, '')}.md`;
+        body = await fetchText(`${OPS_RAW}/ledger/${encodeURIComponent(file)}`).catch(() => {
+          throw new Error(`No ledger entry matches "${name}". Call ops_ledger with no name to list them.`);
+        });
+      }
       return { text: cap(`${file}:\n${body.replace(/\r\n/g, '\n')}`) };
     },
   },

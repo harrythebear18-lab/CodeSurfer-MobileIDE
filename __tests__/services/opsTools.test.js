@@ -78,6 +78,8 @@ describe('opsTools', () => {
     expect(text).toContain('semi-to-stage');
     expect(text).toContain('old-thing');
     expect((await tool('ops_ledger').run({})).text).toContain('2026-10-19-old.md');
+    expect((await tool('ops_ledger').run({ name: '2026-12-04-new.md' })).text).toContain('# New decision');
+    await expect(tool('ops_ledger').run({ name: 'nope' })).rejects.toThrow('No ledger entry matches "nope"');
   });
 
   it('falls back to the snapshot registry when raw files fail', async () => {
