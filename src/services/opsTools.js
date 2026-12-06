@@ -245,10 +245,6 @@ export async function opsRoute(text) {
   if (!t || /[\/\\]|\.(js|jsx|ts|tsx|json|py|md)\b/i.test(t)) return null;
   const subject = t.match(SUBJECT)?.[1];
   if (!subject && !OPS_WORDS.test(t)) return null;
-  if (/\b(ledger|decisions?)\b/i.test(t)) {
-    const entry = t.match(/\b\d{4}-\d{2}-\d{2}[a-z0-9-]*/i)?.[0];
-    return [{ name: 'ops_ledger', arguments: entry ? { name: entry } : {} }];
-  }
   if (!knownEntities) await loadOps().catch(() => null);
   const nt = norm(t);
   const named = (knownEntities || [])
@@ -256,5 +252,9 @@ export async function opsRoute(text) {
     .sort((x, y) => norm(y.name).length - norm(x.name).length)[0];
   if (named) return [{ name: 'ops_entity', arguments: { id: named.id } }];
   if (subject) return [{ name: 'ops_entity', arguments: { id: subject } }, { name: 'ops_find', arguments: { query: subject } }];
+  if (/\b(ledger|decisions?)\b/i.test(t)) {
+    const entry = t.match(/\b\d{4}-\d{2}-\d{2}-[a-z0-9-]+/i)?.[0];
+    return [{ name: 'ops_ledger', arguments: entry ? { name: entry } : {} }];
+  }
   return [{ name: 'ops_overview', arguments: {} }];
 }

@@ -119,6 +119,8 @@ describe('opsTools', () => {
     expect(await opsRoute("What's in the open queue?")).toEqual([{ name: 'ops_overview', arguments: {} }]);
     expect(await opsRoute('Show recent ledger decisions')).toEqual([{ name: 'ops_ledger', arguments: {} }]);
     expect(await opsRoute('Read ledger entry 2026-12-04-new')).toEqual([{ name: 'ops_ledger', arguments: { name: '2026-12-04-new' } }]);
+    expect(await opsRoute('Show ledger decisions after 2026-10-19')).toEqual([{ name: 'ops_ledger', arguments: {} }]);
+    expect(await opsRoute("Based on the latest decision, what's next for Semi to Stage?")).toEqual([{ name: 'ops_entity', arguments: { id: 'semi-to-stage' } }]);
     const fetches = global.fetch.mock.calls.length;
     for (const q of ['Fix the bug in myproj/app.js', 'What is 7 + 8?', 'How does a queue work?', 'Any findings in this function?']) {
       expect(await opsRoute(q)).toBeNull();
