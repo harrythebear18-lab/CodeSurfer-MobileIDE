@@ -1,4 +1,5 @@
 import { TOOLS, toolByName, applyWrite, diffLines } from './agentTools';
+import { opsRoute } from './opsTools';
 
 export const MAX_TOOL_STEPS = 12;
 const MAX_TOKENS_PER_TURN = 768;
@@ -28,6 +29,7 @@ export function systemPrompt(planning) {
       ? '- Finish by reading the changed file to check it, mark the plan done with update_plan, then reply with a one or two sentence summary.'
       : '- After changing a file, read it again to check it, then reply with a one or two sentence summary.',
     '- There is no terminal: you cannot run, build or install anything.',
+    '- For questions about Sentinal Systems projects, ops, the registry, queue, doctrine findings, ledger or atlas, use the ops_* tools (read-only, need internet): ops_overview for the big picture, ops_find to look up a project id, then ops_entity for details.',
     ''
   );
   if (planning) {
@@ -270,7 +272,8 @@ export function trimHistory(messages, budget = HISTORY_CHAR_BUDGET) {
 
 const describeCall = (c) => {
   const a = c.arguments || {};
-  return a.path ? `${c.name} ${a.path}` : a.query ? `${c.name} "${a.query}"` : c.name;
+  const target = a.path || a.id || a.name;
+  return target ? `${c.name} ${target}` : a.query ? `${c.name} "${a.query}"` : c.name;
 };
 
 /**
@@ -284,6 +287,27 @@ export async function runAgent({ backend, history, userText, onEvent, requestApp
   let plan = null;
   let nudges = 0;
   const changed = new Set();
+  const route = (await opsRoute(userText)) || [];
+  for (let i = 0; i < route.length && !isCancelled(); i++) {
+    const call = route[i];
+    const id = `${Date.now()}-ops${i}`;
+    onEvent({ type: 'tool_start', id, name: call.name, label: describeCall(call), args: call.arguments });
+    let text;
+    let ok = true;
+    try {
+      text = (await toolByName(call.name).run(call.arguments)).text;
+    } catch (e) {
+      ok = false;
+      text = `Error: ${e.message}`;
+    }
+    onEvent({ type: 'tool_end', id, ok, text });
+    if (ok || i === route.length - 1) {
+      const hint = ok ? '\n[The app looked this up for the question. Answer from it in plain text; do not read files.]' : '';
+      messages.push({ role: 'assistant', content: '', toolCalls: [call] }, { role: 'tool', name: call.name, content: text + hint });
+      lastCallKey = JSON.stringify(call);
+      break;
+    }
+  }
   for (let step = 0; step <= MAX_TOOL_STEPS; step++) {
     if (isCancelled()) {
       onEvent({ type: 'stopped' });

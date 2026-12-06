@@ -13,6 +13,28 @@ staged APK is stale AND broken.
 **Launch crash: ROOT-CAUSED + FIXED** (PR #1, branch `devin/1794347667-fix-android-launch-user-side`).
 Waiting-to-test items 1 and 3 are done; item 2 (web lane) not started.
 
+## 🛰️ SENTINAL OPS TOOLS in AI Chat (2026-12-06) — awaiting S24 test
+
+Read-only agent tools (`src/services/opsTools.js`), no token; need internet only when called:
+- `ops_overview` — registry counts, last doctrine-check findings, open queue, atlas totals
+- `ops_find` — search projects by text / state / lane
+- `ops_entity` — one project: summary, next gate, repos, releases, findings, queue items, atlas size
+- `ops_ledger` — list / read decision-ledger entries
+
+Sources (public GitHub): `sentinal-ops` `registry/*.json`, `queue.json`, `ledger/*.md` (raw);
+doctrine-check status from `web/dist-ops-web/data/state.json` (only updated when ops-sync publishes);
+`sentinal-ops-ATLAS/latest.json`. If the GitHub API listing is rate limited (60/h per IP) it falls back
+to the snapshot's file list. Verified: unit tests (`npx jest __tests__/services/opsTools.test.js`) and a
+live run against the real repos.
+
+Emulator test (Android 11 x86_64, commit 14c7586): all four tools returned live data when called; offline
+shows "Ops tools need internet" without hanging; ops calls never ask for approval. But the 1.5B model
+picked the wrong tool for "What's next for Semi to Stage?" (search_files) and passed `recent` as a
+ledger name. Fix (4141d10): clear ops questions ("what's next for X", or messages mentioning ops/atlas/
+ledger/queue/findings/doctrine/registry/sentinal/estate, with no file path) are looked up by the app
+first, then the model answers from the result. Not yet re-verified on device.
+Known gap: while the GitHub API is rate limited, the ledger list comes from the last ops publish.
+
 ## ✅ VERIFIED (2026-11-10)
 
 Evidence level noted per line. "Device" = Harry's Samsung S24 Ultra; "emulator" = Android 14 x86_64 AVD.
