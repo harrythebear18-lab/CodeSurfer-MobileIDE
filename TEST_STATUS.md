@@ -25,7 +25,15 @@ Sources (public GitHub): `sentinal-ops` `registry/*.json`, `queue.json`, `ledger
 doctrine-check status from `web/dist-ops-web/data/state.json` (only updated when ops-sync publishes);
 `sentinal-ops-ATLAS/latest.json`. If the GitHub API listing is rate limited (60/h per IP) it falls back
 to the snapshot's file list. Verified: unit tests (`npx jest __tests__/services/opsTools.test.js`) and a
-live run against the real repos. Not yet verified: on-device answers from the 1.5B model.
+live run against the real repos.
+
+Emulator test (Android 11 x86_64, commit 14c7586): all four tools returned live data when called; offline
+shows "Ops tools need internet" without hanging; ops calls never ask for approval. But the 1.5B model
+picked the wrong tool for "What's next for Semi to Stage?" (search_files) and passed `recent` as a
+ledger name. Fix (4141d10): clear ops questions ("what's next for X", or messages mentioning ops/atlas/
+ledger/queue/findings/doctrine/registry/sentinal/estate, with no file path) are looked up by the app
+first, then the model answers from the result. Not yet re-verified on device.
+Known gap: while the GitHub API is rate limited, the ledger list comes from the last ops publish.
 
 ## ✅ VERIFIED (2026-11-10)
 
