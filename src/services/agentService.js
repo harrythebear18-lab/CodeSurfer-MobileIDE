@@ -302,7 +302,8 @@ export async function runAgent({ backend, history, userText, onEvent, requestApp
     }
     onEvent({ type: 'tool_end', id, ok, text });
     if (ok || i === route.length - 1) {
-      messages.push({ role: 'assistant', content: '', toolCalls: [call] }, { role: 'tool', name: call.name, content: text });
+      const hint = ok ? '\n[The app looked this up for the question. Answer from it in plain text; do not read files.]' : '';
+      messages.push({ role: 'assistant', content: '', toolCalls: [call] }, { role: 'tool', name: call.name, content: text + hint });
       lastCallKey = JSON.stringify(call);
       break;
     }

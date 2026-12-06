@@ -151,6 +151,7 @@ describe('runAgent ops routing', () => {
     const tool = seen[0].find((m) => m.role === 'tool');
     expect(tool.name).toBe('ops_entity');
     expect(tool.content).toContain('v0.3 iteration');
+    expect(tool.content).toContain('Answer from it in plain text');
   });
 
   it('falls back to ops_find when the subject is not an exact entity', async () => {
