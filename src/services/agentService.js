@@ -1,4 +1,5 @@
 import { TOOLS, toolByName, applyWrite, diffLines } from './agentTools';
+import { opsRoute } from './opsTools';
 
 export const MAX_TOOL_STEPS = 12;
 const MAX_TOKENS_PER_TURN = 768;
@@ -286,6 +287,26 @@ export async function runAgent({ backend, history, userText, onEvent, requestApp
   let plan = null;
   let nudges = 0;
   const changed = new Set();
+  const route = opsRoute(userText) || [];
+  for (let i = 0; i < route.length && !isCancelled(); i++) {
+    const call = route[i];
+    const id = `${Date.now()}-ops${i}`;
+    onEvent({ type: 'tool_start', id, name: call.name, label: describeCall(call), args: call.arguments });
+    let text;
+    let ok = true;
+    try {
+      text = (await toolByName(call.name).run(call.arguments)).text;
+    } catch (e) {
+      ok = false;
+      text = `Error: ${e.message}`;
+    }
+    onEvent({ type: 'tool_end', id, ok, text });
+    if (ok || i === route.length - 1) {
+      messages.push({ role: 'assistant', content: '', toolCalls: [call] }, { role: 'tool', name: call.name, content: text });
+      lastCallKey = JSON.stringify(call);
+      break;
+    }
+  }
   for (let step = 0; step <= MAX_TOOL_STEPS; step++) {
     if (isCancelled()) {
       onEvent({ type: 'stopped' });

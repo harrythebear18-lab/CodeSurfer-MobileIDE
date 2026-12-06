@@ -1,4 +1,8 @@
-import { OPS_TOOLS, OPS_API, OPS_RAW, OPS_STATE_URL, ATLAS_URL, clearOpsCache, resolveEntity } from '../../src/services/opsTools';
+import { OPS_TOOLS, OPS_API, OPS_RAW, OPS_STATE_URL, ATLAS_URL, clearOpsCache, resolveEntity, opsRoute } from '../../src/services/opsTools';
+import { runAgent } from '../../src/services/agentService';
+
+jest.mock('expo-file-system', () => ({}));
+jest.mock('../../src/services/filePermissionService', () => ({ FilePermissionService: {} }));
 
 const tool = (name) => OPS_TOOLS.find((t) => t.name === name);
 
@@ -79,7 +83,8 @@ describe('opsTools', () => {
     expect(text).toContain('old-thing');
     expect((await tool('ops_ledger').run({})).text).toContain('2026-10-19-old.md');
     expect((await tool('ops_ledger').run({ name: '2026-12-04-new.md' })).text).toContain('# New decision');
-    await expect(tool('ops_ledger').run({ name: 'nope' })).rejects.toThrow('No ledger entry matches "nope"');
+    expect((await tool('ops_ledger').run({ name: 'nope' })).text).toMatch(/^No ledger entry is named "nope"\. Ledger \(1 entries/);
+    expect((await tool('ops_ledger').run({ name: 'recent' })).text).toMatch(/^Ledger \(1 entries/);
   });
 
   it('falls back to the snapshot registry when raw files fail', async () => {
@@ -101,5 +106,57 @@ describe('opsTools', () => {
     expect(resolveEntity(ents, 'codesurfer-mobile').id).toBe('codesurfer-mobile');
     expect(() => resolveEntity(ents, 'codesurfer')).toThrow('matches 2 entities');
     expect(() => resolveEntity(ents, 'nope')).toThrow('No ops entity matches');
+  });
+
+  it('routes clear ops questions to a tool and leaves code requests alone', async () => {
+    expect(opsRoute("What's next for Semi to Stage?")).toEqual([
+      { name: 'ops_entity', arguments: { id: 'Semi to Stage' } },
+      { name: 'ops_find', arguments: { query: 'Semi to Stage' } },
+    ]);
+    expect(opsRoute('Any ops findings?')).toEqual([{ name: 'ops_overview', arguments: {} }]);
+    expect(opsRoute('Show recent ledger decisions')).toEqual([{ name: 'ops_ledger', arguments: {} }]);
+    expect(opsRoute('Fix the bug in myproj/app.js')).toBeNull();
+    expect(opsRoute('What is 7 + 8?')).toBeNull();
+    expect(opsRoute('Add a queue to app.js')).toBeNull();
+    mockFetch(liveRoutes);
+    await tool('ops_overview').run({});
+    expect(opsRoute('What does atlas say about sentinal copilot')).toEqual([{ name: 'ops_entity', arguments: { id: 'sentinal-copilot' } }]);
+  });
+});
+
+describe('runAgent ops routing', () => {
+  const run = async (userText, replies = ['Answer.']) => {
+    const seen = [];
+    const events = [];
+    const backend = { complete: jest.fn(async (msgs) => { seen.push(msgs); return { content: replies.shift() || 'Done.', toolCalls: [] }; }) };
+    const messages = await runAgent({ backend, history: [], userText, onEvent: (e) => events.push(e), requestApproval: async () => true, isCancelled: () => false });
+    return { seen, events, messages };
+  };
+
+  it('looks the project up before the model answers', async () => {
+    mockFetch(liveRoutes);
+    const { seen, events } = await run("What's next for Semi to Stage?");
+    expect(events.filter((e) => e.type === 'tool_start').map((e) => e.label)).toEqual(['ops_entity Semi to Stage']);
+    const tool = seen[0].find((m) => m.role === 'tool');
+    expect(tool.name).toBe('ops_entity');
+    expect(tool.content).toContain('v0.3 iteration');
+  });
+
+  it('falls back to ops_find when the subject is not an exact entity', async () => {
+    mockFetch(liveRoutes);
+    const { seen } = await run("What's next for orchestrator?");
+    expect(seen[0].filter((m) => m.role === 'tool').map((m) => m.name)).toEqual(['ops_find']);
+  });
+
+  it('passes the offline error to the model', async () => {
+    mockFetch({});
+    const { seen, events } = await run('Any ops findings?');
+    expect(events.find((e) => e.type === 'tool_end').ok).toBe(false);
+    expect(seen[0].find((m) => m.role === 'tool').content).toContain('Ops tools need internet');
+  });
+
+  it('does not route normal chat', async () => {
+    const { seen } = await run('What is 7 + 8?');
+    expect(seen[0].some((m) => m.role === 'tool')).toBe(false);
   });
 });

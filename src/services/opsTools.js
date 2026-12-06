@@ -7,6 +7,7 @@ export const OPS_API = 'https://api.github.com/repos/sentinal-systems/sentinal-o
 export const OPS_STATE_URL = `${OPS_RAW}/web/dist-ops-web/data/state.json`;
 export const ATLAS_URL = `${RAW}/sentinal-ops-ATLAS/main/latest.json`;
 
+let knownEntities = null;
 const CACHE_MS = 5 * 60 * 1000;
 const TIMEOUT_MS = 20000;
 const MAX_OUT_CHARS = 3500;
@@ -14,6 +15,7 @@ const cache = new Map();
 
 export function clearOpsCache() {
   cache.clear();
+  knownEntities = null;
 }
 
 async function fetchText(url) {
@@ -71,6 +73,7 @@ export async function loadOps() {
     warnings.push(`registry read from the published snapshot (${state.status?.generated_utc || 'unknown date'})`);
   }
   if (!entities) throw new Error('Could not load the ops registry from GitHub. Ops tools need internet.');
+  knownEntities = entities;
   return {
     entities,
     queue: queue || state?.queue || { queue: [] },
@@ -213,9 +216,8 @@ export const OPS_TOOLS = [
     async run({ name } = {}) {
       const s = await loadOps();
       const entries = [...s.ledger].sort().reverse();
-      if (!name) {
-        return { text: cap(`Ledger (${entries.length} entries, newest first):\n${entries.slice(0, 20).join('\n')}`) };
-      }
+      const list = (prefix = '') => ({ text: cap(`${prefix}Ledger (${entries.length} entries, newest first):\n${entries.slice(0, 20).join('\n')}`) });
+      if (!name || /^(recent|latest|newest|last|all|list)$/i.test(String(name).trim())) return list();
       const q = norm(String(name).replace(/\.md$/i, ''));
       let file = entries.find((n) => norm(n.replace(/\.md$/i, '')) === q) || entries.filter((n) => norm(n).includes(q))[0];
       let body;
@@ -224,11 +226,30 @@ export const OPS_TOOLS = [
       } else {
         // The list may come from an older snapshot; try the exact file name too.
         file = `${String(name).trim().replace(/\.md$/i, '')}.md`;
-        body = await fetchText(`${OPS_RAW}/ledger/${encodeURIComponent(file)}`).catch(() => {
-          throw new Error(`No ledger entry matches "${name}". Call ops_ledger with no name to list them.`);
-        });
+        body = await fetchText(`${OPS_RAW}/ledger/${encodeURIComponent(file)}`).catch(() => null);
+        if (body === null) return list(`No ledger entry is named "${name}". `);
       }
       return { text: cap(`${file}:\n${body.replace(/\r\n/g, '\n')}`) };
     },
   },
 ];
+
+const OPS_WORDS = /\b(ops|atlas|ledger|doctrine|findings?|queue|registry|sentinal|estate)\b/i;
+const SUBJECT = /\bwhat(?:'|\u2019)?s?(?: is| are)?\s+(?:the\s+)?(?:next|next gate|status|state)\s+(?:for|of|on)\s+(.+?)\s*[?.!]*$/i;
+
+// Small on-device models often skip or misuse the ops tools, so clear ops questions are looked up
+// by the app first. Returns candidate calls to try in order (first that succeeds is used), or null.
+export function opsRoute(text) {
+  const t = String(text || '').trim();
+  if (!t || /[\/\\]|\.(js|jsx|ts|tsx|json|py|md)\b/i.test(t)) return null;
+  const subject = t.match(SUBJECT)?.[1];
+  if (!subject && !OPS_WORDS.test(t)) return null;
+  const nt = norm(t);
+  const named = (knownEntities || [])
+    .filter((e) => [e.id, e.name].some((v) => norm(v).length >= 6 && nt.includes(norm(v))))
+    .sort((x, y) => norm(y.name).length - norm(x.name).length)[0];
+  if (named) return [{ name: 'ops_entity', arguments: { id: named.id } }];
+  if (subject) return [{ name: 'ops_entity', arguments: { id: subject } }, { name: 'ops_find', arguments: { query: subject } }];
+  if (/\b(ledger|decisions?)\b/i.test(t)) return [{ name: 'ops_ledger', arguments: {} }];
+  return [{ name: 'ops_overview', arguments: {} }];
+}
