@@ -13,6 +13,20 @@ staged APK is stale AND broken.
 **Launch crash: ROOT-CAUSED + FIXED** (PR #1, branch `devin/1794347667-fix-android-launch-user-side`).
 Waiting-to-test items 1 and 3 are done; item 2 (web lane) not started.
 
+## 🛰️ SENTINAL OPS TOOLS in AI Chat (2026-12-06) — awaiting S24 test
+
+Read-only agent tools (`src/services/opsTools.js`), no token; need internet only when called:
+- `ops_overview` — registry counts, last doctrine-check findings, open queue, atlas totals
+- `ops_find` — search projects by text / state / lane
+- `ops_entity` — one project: summary, next gate, repos, releases, findings, queue items, atlas size
+- `ops_ledger` — list / read decision-ledger entries
+
+Sources (public GitHub): `sentinal-ops` `registry/*.json`, `queue.json`, `ledger/*.md` (raw);
+doctrine-check status from `web/dist-ops-web/data/state.json` (only updated when ops-sync publishes);
+`sentinal-ops-ATLAS/latest.json`. If the GitHub API listing is rate limited (60/h per IP) it falls back
+to the snapshot's file list. Verified: unit tests (`npx jest __tests__/services/opsTools.test.js`) and a
+live run against the real repos. Not yet verified: on-device answers from the 1.5B model.
+
 ## ✅ VERIFIED (2026-11-10)
 
 Evidence level noted per line. "Device" = Harry's Samsung S24 Ultra; "emulator" = Android 14 x86_64 AVD.

@@ -1,5 +1,6 @@
 import * as FileSystem from 'expo-file-system';
 import { FilePermissionService } from './filePermissionService';
+import { OPS_TOOLS } from './opsTools';
 
 const MAX_READ_CHARS = 6000;
 const MAX_LIST_ENTRIES = 150;
@@ -282,6 +283,7 @@ export const TOOLS = [
       return { uri, relative, before, after: String(content ?? '') };
     },
   },
+  ...OPS_TOOLS,
 ];
 
 export const toolByName = (name) => TOOLS.find((t) => t.name === name);

@@ -538,7 +538,7 @@ const AIChatScreen = () => {
         onContentSizeChange={() => listRef.current?.scrollToEnd({ animated: true })}
         ListEmptyComponent={
           <Text style={styles.empty}>
-            Ask Qwen Coder anything, or ask it to change a file, e.g. "Fix the bug in myproj/app.js". It can read and edit files in your projects; you approve each change.
+            Ask Qwen Coder anything, or ask it to change a file, e.g. "Fix the bug in myproj/app.js". It can read and edit files in your projects; you approve each change. It can also look up Sentinal ops and atlas, e.g. "What's next for Semi to Stage?"
           </Text>
         }
       />

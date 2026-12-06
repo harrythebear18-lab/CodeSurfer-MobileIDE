@@ -28,6 +28,7 @@ export function systemPrompt(planning) {
       ? '- Finish by reading the changed file to check it, mark the plan done with update_plan, then reply with a one or two sentence summary.'
       : '- After changing a file, read it again to check it, then reply with a one or two sentence summary.',
     '- There is no terminal: you cannot run, build or install anything.',
+    '- For questions about Sentinal Systems projects, ops, the registry, queue, doctrine findings, ledger or atlas, use the ops_* tools (read-only, need internet): ops_overview for the big picture, ops_find to look up a project id, then ops_entity for details.',
     ''
   );
   if (planning) {
@@ -270,7 +271,8 @@ export function trimHistory(messages, budget = HISTORY_CHAR_BUDGET) {
 
 const describeCall = (c) => {
   const a = c.arguments || {};
-  return a.path ? `${c.name} ${a.path}` : a.query ? `${c.name} "${a.query}"` : c.name;
+  const target = a.path || a.id || a.name;
+  return target ? `${c.name} ${target}` : a.query ? `${c.name} "${a.query}"` : c.name;
 };
 
 /**
